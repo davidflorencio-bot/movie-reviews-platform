@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+
+{% block title %}Inicio - Reseñas de Películas{% endblock %}
+
+{% block content %}
+<div class="row mb-4">
+    <div class="col">
+        <h1 class="display-4 text-center">Bienvenido a Reseñas de Películas</h1>
+        <p class="lead text-center">Descubre y comparte reseñas de tus películas favoritas</p>
+    </div>
+</div>
+
+<div class="row">
+    {% for movie in movies %}
+    <div class="col-md-6 col-lg-4 mb-4">
+        <div class="card h-100 movie-card">
+            <img src="{{ movie.poster }}" class="card-img-top" alt="{{ movie.title }}">
+            <div class="card-body">
+                <h5 class="card-title">{{ movie.title }} ({{ movie.year }})</h5>
+                <p class="card-text text-muted">{{ movie.genre }}</p>
+                <p class="card-text">{{ movie.description[:100] }}...</p>
+                
+                <div class="movie-stats">
+                    {% if movie.review_count > 0 %}
+                        <div class="rating-display">
+                            <span class="stars">
+                                {% for i in range(5) %}
+                                    <i class="fas fa-star{% if i >= movie.average_rating %}-o{% endif %}"></i>
+                                {% endfor %}
+                            </span>
+                            <span class="ms-2">{{ movie.average_rating }}/5</span>
+                        </div>
+                        <small class="text-muted">{{ movie.review_count }} reseña(s)</small>
+                    {% else %}
+                        <small class="text-muted">No hay reseñas aún</small>
+                    {% endif %}
+                </div>
+            </div>
+            <div class="card-footer">
+                <a href="{{ url_for('movie_detail', movie_id=movie.id) }}" class="btn btn-primary btn-sm">
+                    Ver Detalles y Reseñas
+                </a>
+            </div>
+        </div>
+    </div>
+    {% endfor %}
+</div>
+{% endblock %}

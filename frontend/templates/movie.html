@@ -1,0 +1,209 @@
+{% extends "base.html" %}
+
+{% block title %}{{ movie.title }} - Reseñas{% endblock %}
+
+{% block content %}
+<!-- Encabezado de Película -->
+<div class="row mb-4">
+    <div class="col-md-4">
+        <img src="{{ movie.poster }}" class="img-fluid rounded" alt="{{ movie.title }}">
+    </div>
+    <div class="col-md-8">
+        <h1 class="display-5">{{ movie.title }} ({{ movie.year }})</h1>
+        <p class="text-muted">{{ movie.genre }}</p>
+        <p class="lead">{{ movie.description }}</p>
+        
+        {% if average_rating > 0 %}
+        <div class="movie-rating mb-3">
+            <h5>Rating Promedio</h5>
+            <div class="stars large">
+                {% for i in range(5) %}
+                    {% set filled = i < average_rating %}
+                    <i class="{% if filled %}fas{% else %}far{% endif %} fa-star"></i>
+                {% endfor %}
+            </div>
+            <span class="ms-2 fw-bold">{{ average_rating }}/5 ({{ reviews|length }} reseñas)</span>
+        </div>
+        {% else %}
+        <div class="alert alert-info">
+            <i class="fas fa-info-circle me-2"></i>No hay reseñas aún. ¡Sé el primero en reseñar esta película!
+        </div>
+        {% endif %}
+    </div>
+</div>
+
+<!-- Formulario para Agregar Reseña -->
+<div class="row mb-5">
+    <div class="col-12">
+        <div class="card">
+            <div class="card-header">
+                <h5 class="mb-0"><i class="fas fa-edit me-2"></i>Escribir una Reseña</h5>
+            </div>
+            <div class="card-body">
+                <form method="POST" action="{{ url_for('add_review') }}">
+                    <input type="hidden" name="movieId" value="{{ movie.id }}">
+                    
+                    <div class="row mb-3">
+                        <div class="col-md-6">
+                            <label for="username" class="form-label">Tu Nombre</label>
+                            <input type="text" class="form-control" id="username" name="username" required>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label">Rating</label>
+                            <div class="rating-input">
+                                {% for i in range(5, 0, -1) %}
+                                <input type="radio" id="star{{ i }}" name="rating" value="{{ i }}" required>
+                                <label for="star{{ i }}" class="star-label">
+                                    <i class="fas fa-star"></i>
+                                </label>
+                                {% endfor %}
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="mb-3">
+                        <label for="text" class="form-label">Tu Reseña</label>
+                        <textarea class="form-control" id="text" name="text" rows="4" 
+                                  placeholder="Comparte tus pensamientos sobre esta película..." required></textarea>
+                    </div>
+                    
+                    <button type="submit" class="btn btn-success">
+                        <i class="fas fa-paper-plane me-2"></i>Enviar Reseña
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Lista de Reseñas -->
+<div class="row">
+    <div class="col-12">
+        <h3 class="mb-4">
+            <i class="fas fa-comments me-2"></i>
+            Reseñas ({{ reviews|length }})
+        </h3>
+        
+        {% if reviews %}
+            {% for review in reviews %}
+            <div class="card mb-3 review-card">
+                <div class="card-body">
+                    <div class="d-flex justify-content-between align-items-start mb-2">
+                        <div>
+                            <h6 class="card-title mb-1">{{ review.username }}</h6>
+                            <div class="stars small">
+                                {% for i in range(5) %}
+                                    <i class="{% if i < review.rating %}fas{% else %}far{% endif %} fa-star"></i>
+                                {% endfor %}
+                            </div>
+                        </div>
+                        <small class="text-muted">
+                            {{ review.date.split('T')[0] if review.date is string else review.date.strftime('%Y-%m-%d') }}
+                        </small>
+                    </div>
+                    
+                    <p class="card-text">{{ review.text }}</p>
+                    
+                    <!-- Formularios Editar/Eliminar -->
+                    <div class="review-actions mt-3">
+                        <!-- Reemplazado onclick por data-* y listener para seguridad/mantenibilidad -->
+                        <button type="button" class="btn btn-outline-primary btn-sm me-2 edit-review-btn"
+                                data-id="{{ review._id | e }}"
+                                data-text="{{ review.text | e }}"
+                                data-rating="{{ review.rating }}">
+                            <i class="fas fa-edit me-1" aria-hidden="true"></i>Editar
+                        </button>
+                        
+                        <form method="POST" action="{{ url_for('delete_review', review_id=review._id) }}" 
+                              class="d-inline" onsubmit="return confirm('¿Estás seguro de que quieres eliminar esta reseña?');">
+                            <input type="hidden" name="movieId" value="{{ movie.id }}">
+                            <button type="submit" class="btn btn-outline-danger btn-sm">
+                                <i class="fas fa-trash me-1"></i>Eliminar
+                            </button>
+                        </form>
+                    </div>
+                </div>
+            </div>
+            {% endfor %}
+        {% else %}
+            <div class="text-center py-4">
+                <i class="fas fa-comments fa-3x text-muted mb-3"></i>
+                <p class="text-muted">No hay reseñas aún. ¡Sé el primero en compartir tus pensamientos!</p>
+            </div>
+        {% endif %}
+    </div>
+</div>
+
+<!-- Modal para Editar Reseña -->
+<div class="modal fade" id="editReviewModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Editar Reseña</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form id="editReviewForm" method="POST">
+                <div class="modal-body">
+                    <input type="hidden" name="movieId" value="{{ movie.id }}">
+                    <input type="hidden" name="reviewId" id="editReviewId">
+                    
+                    <div class="mb-3">
+                        <label class="form-label">Rating</label>
+                        <div class="rating-input">
+                            {% for i in range(5, 0, -1) %}
+                            <input type="radio" id="editStar{{ i }}" name="rating" value="{{ i }}" required>
+                            <label for="editStar{{ i }}" class="star-label">
+                                <i class="fas fa-star"></i>
+                            </label>
+                            {% endfor %}
+                        </div>
+                    </div>
+                    
+                    <div class="mb-3">
+                        <label for="editText" class="form-label">Tu Reseña</label>
+                        <textarea class="form-control" id="editText" name="text" rows="4" required></textarea>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="submit" class="btn btn-primary">Actualizar Reseña</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+function editReview(reviewId, text, rating) {
+    // Normalizar tipos
+    rating = Number.parseInt(rating, 10);
+    document.getElementById('editReviewId').value = reviewId;
+    document.getElementById('editText').value = text;
+
+    // Establecer el rating
+    document.querySelectorAll('#editReviewForm input[name="rating"]').forEach(function(radio) {
+        radio.checked = Number.parseInt(radio.value, 10) === rating;
+    });
+
+    // Actualizar acción del formulario (evitar template literal para compatibilidad)
+    document.getElementById('editReviewForm').action = '/edit_review/' + encodeURIComponent(reviewId);
+
+    // Mostrar modal
+    new bootstrap.Modal(document.getElementById('editReviewModal')).show();
+}
+
+// Delegación: ligar botones que usan data-* a editReview
+document.addEventListener('DOMContentLoaded', function() {
+    document.querySelectorAll('.edit-review-btn').forEach(function(btn) {
+        btn.addEventListener('click', function() {
+            var id = this.dataset.id;
+            var text = this.dataset.text || '';
+            var rating = this.dataset.rating;
+            editReview(id, text, rating);
+        });
+    });
+});
+</script>
+{% endblock %}
